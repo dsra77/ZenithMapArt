@@ -1,7 +1,7 @@
 # ZenithMapArt — 制图师（ZenithProxy 版）
 
-把彗星 Meteor 插件 **Lotus** 的「制图师」模块移植为 ZenithProxy 插件，用代理号（bot）
-在 Lotus 制图平台上自动打印地毯地图画，并自动完成绘制、锁定、命名和入库。
+参考彗星 Meteor 插件 **Lotus** 的「制图师」模块，制作出适用于 ZenithProxy 的地毯地图画插件：
+用代理号（bot）在 Lotus 制图平台上自动打印地毯地图画，并自动完成绘制、锁定、命名和入库。
 
 | 项目 | 说明 |
 |---|---|
