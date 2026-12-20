@@ -1,4 +1,4 @@
-package com.xiaohe66.mapart;
+package com.dsra77.zenithmapart;
 
 /**
  * Plugin configuration (saved as JSON by ZenithProxy).
@@ -13,7 +13,7 @@ public class MapArtConfig {
         /** master switch, toggled by the module and the `mapart on/off` command */
         public boolean enabled = false;
         /** folder containing the .litematic files, relative to the proxy working directory */
-        public String schematicDir = "schematics/lotus";
+        public String schematicDir = "schematics/mapart";
         /** comma separated schematic names (without extension), printed in order */
         public String schematics = "";
         /** rename finished maps to the schematic name using the anvil */

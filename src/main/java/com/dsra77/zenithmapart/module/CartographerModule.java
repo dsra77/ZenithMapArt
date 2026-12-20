@@ -1,4 +1,4 @@
-package com.xiaohe66.mapart.module;
+package com.dsra77.zenithmapart.module;
 
 import com.github.rfresh2.EventConsumer;
 import com.zenith.cache.data.entity.Entity;
@@ -30,10 +30,10 @@ import com.zenith.mc.block.BlockRegistry;
 import com.zenith.mc.block.Direction;
 import com.zenith.mc.item.ItemData;
 import com.zenith.mc.item.ItemRegistry;
-import com.xiaohe66.mapart.MapArtConfig;
-import com.xiaohe66.mapart.MapArtPlugin;
-import com.xiaohe66.mapart.litematic.Litematic;
-import com.xiaohe66.mapart.util.SchematicFinder;
+import com.dsra77.zenithmapart.MapArtConfig;
+import com.dsra77.zenithmapart.MapArtPlugin;
+import com.dsra77.zenithmapart.litematic.Litematic;
+import com.dsra77.zenithmapart.util.SchematicFinder;
 import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.player.Hand;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
@@ -74,11 +74,11 @@ import static com.zenith.Globals.MODULE;
 /**
  * Cartographer / map art printer.
  *
- * <p>Port of the Lotus "制图师" module to ZenithProxy. The bot reproduces a carpet map art
- * from a Litematica schematic on top of the Lotus printing platform, then draws, locks and
- * (optionally) renames the maps and stores them in the output chest.</p>
+ * <p>The bot reproduces a carpet map art from a Litematica schematic on top of a 128x128
+ * printing platform, then draws, locks and (optionally) renames the maps and stores them
+ * in the output chest.</p>
  *
- * <p>Platform layout expected (same as the Lotus one):</p>
+ * <p>Platform layout expected:</p>
  * <ul>
  *     <li>a flat 128x128 platform aligned to a map region, the bot stands on it</li>
  *     <li>item frames on chests/barrels around the platform:</li>
@@ -2217,7 +2217,7 @@ public class CartographerModule extends Module {
      * first so the server sees the bot facing the block it clicks, exactly like a vanilla client.
      */
     /**
-     * 搬自 LotusZenith 的 PlacementEngine：在需要防误交互的支撑方块（发射器/箱子等）上放置时，
+     * 放置引擎：在需要防误交互的支撑方块（发射器/箱子等）上放置时，
      * 必须先让"潜行"真正生效（服务端已确认），否则 UseItemOn 会被当成右键方块本身——
      * 轻则这一格没放上，重则把发射器 GUI 打开、地毯塞进去。
      */
@@ -2480,7 +2480,7 @@ public class CartographerModule extends Module {
         lastTarget = null;
     }
 
-    /** strict serpentine order: always work on the head of the ordered list, like Lotus */
+    /** strict serpentine order: always work on the head of the ordered list */
     /**
      * B: 就近选择。在剩余目标里挑"距离最近、已在手颜色、目标为空气、不重叠实体"的一格，
      * 这样 4 格范围内多行可以同时长出来，而不是死等队首那一格。

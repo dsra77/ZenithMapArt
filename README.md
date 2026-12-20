@@ -1,7 +1,7 @@
 # ZenithMapArt — 制图师（ZenithProxy 版）
 
-参考彗星 Meteor 插件 **Lotus** 的「制图师」模块，制作出适用于 ZenithProxy 的地毯地图画插件：
-用代理号（bot）在 Lotus 制图平台上自动打印地毯地图画，并自动完成绘制、锁定、命名和入库。
+适用于 ZenithProxy 的地毯地图画插件：
+用代理号（bot）在 128×128 地毯地图画平台上自动打印投影，并自动完成绘制、锁定、命名和入库。
 
 | 项目 | 说明 |
 |---|---|
@@ -37,10 +37,10 @@
 ## 二、准备投影
 
 插件读取 **Litematica `.litematic`** 投影文件，默认目录为
-`<ZenithProxy 工作目录>/schematics/lotus/`。
+`<ZenithProxy 工作目录>/schematics/mapart/`。
 
 ```text
-schematics/lotus/
+schematics/mapart/
 ├── myart/
 │   ├── myart_1_1.litematic
 │   ├── myart_1_2.litematic
@@ -49,11 +49,11 @@ schematics/lotus/
     └── ...
 ```
 
-- 目录可通过命令或配置修改：`mapart dir schematics/lotus/map`（相对路径基于工作目录，也可填绝对路径）
+- 目录可通过命令或配置修改：`mapart dir schematics/mapart/map`（相对路径基于工作目录，也可填绝对路径）
 - 可以直接把 `.litematic` 放在根目录，也可以按子文件夹分组为「文件包」
 - 支持通配符：`mapart schematics myart_*`，按自然顺序展开（`_1_2` 排在 `_1_10` 之前）
 - 也可以直接选择整个文件包：`mapart schematics myart` 会按顺序打印该文件夹内全部投影
-- 投影原点必须为**左上角**（与 Lotus 原版要求一致）
+- 投影原点必须为**左上角**
 - 仅识别 XYZ 三种颜色地毯（`*_carpet`），其它方块会被忽略
 - 单张投影尺寸建议正好 **128×128**
 
@@ -65,7 +65,7 @@ schematics/lotus/
 
 ## 三、平台要求
 
-平台需为 Lotus 配套的制图平台（展示框挂在箱子正面）。bot 站上平台后，插件按以下规则自动识别：
+平台需为地毯地图画平台（展示框挂在箱子正面）。bot 站上平台后，插件按以下规则自动识别：
 
 | 结构 | 识别方式 |
 |---|---|
@@ -114,7 +114,7 @@ schematics/lotus/
 
 ```
 mapart on
-mapart dir schematics/lotus
+mapart dir schematics/mapart
 mapart schematics myart
 # 站到平台上，确认脚下是要打印的地图区块
 mapart start
@@ -144,9 +144,9 @@ mapart status
 
 ---
 
-## 六、与 Lotus 原版的差异
+## 六、实现方式说明
 
-| 项目 | 原版（Meteor + Litematica） | 本插件 |
+| 项目 | 客户端方案（Meteor + Litematica） | 本插件 |
 |---|---|---|
 | 运行环境 | 客户端 | 代理号（无客户端） |
 | 寻路 | Baritone（Meteor） | ZenithProxy 内置 Baritone 移植 |
@@ -180,7 +180,7 @@ mapart status
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
 | `enabled` | `false` | 模块总开关 |
-| `schematicDir` | `schematics/lotus` | 投影目录（工作目录相对路径或绝对路径） |
+| `schematicDir` | `schematics/mapart` | 投影目录（工作目录相对路径或绝对路径） |
 | `schematics` | 空 | 投影/文件包选择，逗号分隔，支持通配符 |
 | `printOnly` | `false` | 仅打印地毯 |
 | `autoRename` | `true` | 铁砧自动命名 |
@@ -216,7 +216,7 @@ plugin_version=2.9.6
 plugin_name=ZenithMapArt
 plugin_id=mapart-cartographer
 mc=1.21.4
-maven_group=com.xiaohe66.mapart
+maven_group=com.dsra77.zenithmapart
 ```
 
 ---
@@ -224,7 +224,7 @@ maven_group=com.xiaohe66.mapart
 ## 九、代码结构
 
 ```
-com.xiaohe66.mapart
+com.dsra77.zenithmapart
 ├── MapArtPlugin.java                 插件入口（@Plugin，注册配置/模块/命令）
 ├── MapArtConfig.java                 配置 POJO（JSON）
 ├── command/MapArtCommand.java        mapart 命令

@@ -1,4 +1,4 @@
-package com.xiaohe66.mapart.litematic;
+package com.dsra77.zenithmapart.litematic;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
