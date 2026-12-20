@@ -1067,6 +1067,9 @@ public class CartographerModule extends Module {
         if (!scanPlatform()) {
             return;
         }
+        if (!ensurePlatformAnvil()) {
+            return;
+        }
         if (mapDeposited || initialCleanup) {
             setState(State.WATER_CLEANUP);
             return;
@@ -1300,13 +1303,11 @@ public class CartographerModule extends Module {
         BlockPos anvil = findNear(center, BlockRegistry.ANVIL, block ->
             block == BlockRegistry.ANVIL || block == BlockRegistry.CHIPPED_ANVIL || block == BlockRegistry.DAMAGED_ANVIL);
 
-        // a cartography table is the only thing a platform really needs; the chests and the anvil
-        // only matter for the post-print stages
+        // The anvil is repaired after the required containers and platform have been located.
         boolean needPostStages = !cfg().printOnly;
         boolean anvilRequired = needPostStages && cfg().autoRename;
         boolean complete = !supply.isEmpty() && table != null
-            && (!needPostStages || (mapSupplyPos != null && outputPos != null))
-            && (anvil != null || !anvilRequired);
+            && (!needPostStages || (mapSupplyPos != null && outputPos != null));
         if (!complete) {
             String missing = describeScanGaps(needPostStages && mapSupplyPos == null,
                 needPostStages && outputPos == null, table == null, needPostStages && anvil == null,
@@ -1331,8 +1332,7 @@ public class CartographerModule extends Module {
                     + " (auto-rename needs it), or run: mapart autoRename false");
             }
             boolean fatal = supply.isEmpty() || table == null
-                || (needPostStages && (mapSupplyPos == null || outputPos == null))
-                || (anvilRequired && anvil == null);
+                || (needPostStages && (mapSupplyPos == null || outputPos == null));
             if (fatal) {
                 failFatal("platform scan is incomplete: " + missing
                     + "; the bot is probably not standing on the printing platform at " + center);
@@ -1367,11 +1367,56 @@ public class CartographerModule extends Module {
         probeBoxes.remove(waterCleanupPos);
 
         cartographyPos = table;
-        anvilPos = anvil;
+        anvilPos = anvil != null ? anvil
+            : (anvilRequired ? table.add(2, 0, 0) : null);
         info("platform ready: table={} centre={}, carpet supplies={}, map supply={}, output={}"
             + " ({} probe chest(s))", tableAnchor, center, supply.size(), mapSupplyPos, outputPos,
             probeBoxes.size());
         return true;
+    }
+
+    private boolean ensurePlatformAnvil() {
+        if (!cfg().autoRename || cfg().printOnly || anvilPos == null) {
+            return true;
+        }
+        Block anvil = blockAt(anvilPos);
+        if (isAnvil(anvil)) {
+            return true;
+        }
+        if (pending != null) {
+            tickPending();
+            if (pending != null) {
+                return false;
+            }
+            if (isAnvil(blockAt(anvilPos))) {
+                info("replacement anvil placement confirmed at {}", anvilPos);
+                return true;
+            }
+            failRecover("replacement anvil placement was not confirmed at " + anvilPos);
+            return false;
+        }
+        if (anvil == null) {
+            waitTicks = 5;
+            return false;
+        }
+        if (!anvil.isAir() && !anvil.replaceable()) {
+            failFatal("replacement anvil position " + anvilPos + " is occupied by " + anvil.name());
+            return false;
+        }
+        if (!hasItem(ItemRegistry.ANVIL)) {
+            if (mapSupplyPos == null) {
+                failRecover("the platform anvil is gone and no map supply chest is available");
+                return false;
+            }
+            warn("platform anvil is missing at {}; taking a spare before continuing", anvilPos);
+            startRestock(ItemRegistry.ANVIL, mapSupplyPos, State.SCAN);
+            return false;
+        }
+        info("placing a replacement anvil at {} before continuing the scan", anvilPos);
+        pending = BARITONE.placeBlock(anvilPos.x(), anvilPos.y(), anvilPos.z(), ItemRegistry.ANVIL);
+        pendingTicks = 0;
+        waitTicks = 4;
+        return false;
     }
 
     /** one step of the chunk-loading rim walk; true when the caller should scan right now */
@@ -5338,6 +5383,8 @@ public class CartographerModule extends Module {
             clearProgress();
             mapDeposited = false;
         }
+        remaining.clear();
+        allTargets.clear();
         if (schematicQueue.isEmpty()) {
             info("all schematics finished");
             lastMessage = "all schematics finished";
