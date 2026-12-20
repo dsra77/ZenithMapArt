@@ -6,7 +6,7 @@
 | 项目 | 说明 |
 |---|---|
 | 目标环境 | ZenithProxy **3.8.2+java.1.21.4**（MC 1.21.4，必须为 **java 通道**） |
-| 当前版本 | **2.9.6** |
+| 当前版本 | **2.0** |
 | 插件 ID | `mapart-cartographer` |
 | 构建产物 | `build/libs/ZenithMapArt-<版本>.jar` |
 
@@ -212,7 +212,7 @@ mapart status
 `gradle.properties` 中的主要字段：
 
 ```properties
-plugin_version=2.9.6
+plugin_version=2.0
 plugin_name=ZenithMapArt
 plugin_id=mapart-cartographer
 mc=1.21.4
