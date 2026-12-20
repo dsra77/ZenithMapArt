@@ -16,7 +16,7 @@ import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
     id = BuildConstants.PLUGIN_ID,
     version = BuildConstants.VERSION,
     description = "Carpet map art cartographer for ZenithProxy",
-    url = "https://github.com/dsra77/zenithmapart",
+    url = "https://github.com/dsra77/ZenithMapArt",
     authors = {"dsra77"},
     mcVersions = {BuildConstants.MC_VERSION}
 )
