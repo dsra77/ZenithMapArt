@@ -6,7 +6,7 @@
 | 项目 | 说明 |
 |---|---|
 | 目标环境 | ZenithProxy **3.8.2+java.1.21.4**（MC 1.21.4，必须为 **java 通道**） |
-| 当前版本 | **2.0.0** |
+| 当前版本 | **2.1.0** |
 | 插件 ID | `mapart-cartographer` |
 | 构建产物 | `build/libs/ZenithMapArt-<版本>.jar` |
 
@@ -212,7 +212,7 @@ mapart status
 `gradle.properties` 中的主要字段：
 
 ```properties
-plugin_version=2.0.0
+plugin_version=2.1.0
 plugin_name=ZenithMapArt
 plugin_id=mapart-cartographer
 mc=1.21.4
@@ -240,3 +240,12 @@ com.dsra77.zenithmapart
 ## 十、文档
 
 - `使用说明.md` — 更详细的运行说明、排障与配置示例
+
+---
+
+## 附：WebUI 地图画进度页
+
+ZenithMapArt 会在 `plugins/config/mapart-status.json` 每秒写入一份 JSON 状态快照（原子写入），供
+[ZenithProxy-WebUI](https://github.com/wxh1024/ZenithProxy-WebUI) 的 `GET /api/mapart/status` 读取并在
+侧边栏「地图画」页面展示：当前状态 / 当前图纸 / 已放置格数与百分比 / 整批进度 / 速度与 ETA / 待打印队列。
+WebUI 未安装或未启用时不影响打印；离开 WebUI 的地图画页面即停止前端轮询。

@@ -1,6 +1,8 @@
 package com.dsra77.zenithmapart.module;
 
 import com.github.rfresh2.EventConsumer;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.zenith.cache.data.entity.Entity;
 import com.zenith.cache.data.inventory.Container;
 import com.zenith.feature.inventory.InventoryActionRequest;
@@ -168,6 +170,19 @@ public class CartographerModule extends Module {
     /** schematic recorded in the progress file, resumed after a proxy restart */
     private String resumeFromDisk;
     private static final Path PROGRESS_FILE = Path.of("plugins", "config", "mapart-progress.txt");
+    /**
+     * JSON snapshot consumed by the WebUI plugin (GET /api/mapart/status).
+     * Written atomically so the WebUI never reads a half-written file.
+     */
+    private static final Path STATUS_FILE = Path.of("plugins", "config", "mapart-status.json");
+    private static final Gson STATUS_GSON = new GsonBuilder().serializeNulls().create();
+    private int statusSnapshotTicks;
+    private List<String> statusNamesCache = List.of();
+    private String statusNamesCacheKey = "";
+    private long statusNamesCachedAt;
+    private final Map<String, String> statusCompletionStamp = new HashMap<>();
+    private final Map<String, Boolean> statusCompletionCache = new HashMap<>();
+    private boolean statusFinishedPackage;
 
     private final Deque<String> schematicQueue = new ArrayDeque<>();
     private String currentName = "";
@@ -465,6 +480,7 @@ public class CartographerModule extends Module {
         resetSession();
         if (!schematicQueue.isEmpty()) {
             state = State.SCAN;
+            writeStatusSnapshot();
             return "queued " + schematicQueue.size() + " schematic(s)"
                 + (unresolved.isEmpty() ? "" : ", " + unresolved.size() + " missing");
         }
@@ -505,6 +521,7 @@ public class CartographerModule extends Module {
         stuckTargetTicks = 0;
         setForcedSneak(false);
         state = State.IDLE;
+        writeStatusSnapshot();
     }
 
     /**
@@ -630,6 +647,161 @@ public class CartographerModule extends Module {
     }
 
     // =====================================================================
+    // status snapshot for WebUI (plugins/config/mapart-status.json)
+    // =====================================================================
+
+    /**
+     * Writes a JSON snapshot of the current print progress for the WebUI plugin. Called every
+     * second from the tick loop and on every state change; the WebUI serves it at
+     * {@code GET /api/mapart/status}. Failures are swallowed so a read-only status file can
+     * never interfere with printing.
+     */
+    public void writeStatusSnapshot() {
+        if (MapArtPlugin.CONFIG == null || MapArtPlugin.CONFIG.cartographer == null) return;
+        try {
+            MapArtConfig.Cartographer c = cfg();
+            long now = System.currentTimeMillis();
+            List<String> names;
+            boolean finishedPackage = false;
+            String cacheKey = c.schematicDir + "|" + c.schematics;
+            if (!cacheKey.equals(statusNamesCacheKey) || now - statusNamesCachedAt > 15_000L) {
+                names = new ArrayList<>(SchematicFinder.resolve(c.schematicDir, c.schematics, null));
+                if (names.isEmpty() && c.schematics != null) {
+                    String spec = c.schematics.trim();
+                    if (!spec.isEmpty() && !spec.contains(",") && !spec.contains("*") && !spec.contains("?")) {
+                        Path overDir = Paths.get(c.schematicDir, spec + "-over");
+                        if (Files.isDirectory(overDir)) {
+                            try (java.util.stream.Stream<Path> overFiles = Files.list(overDir)) {
+                                List<String> renamed = new ArrayList<>();
+                                for (Path f : overFiles.toList()) {
+                                    String n = f.getFileName().toString();
+                                    if (Files.isRegularFile(f) && n.toLowerCase().endsWith(".litematic")) {
+                                        renamed.add(spec + "-over/" + n.substring(0, n.length() - 10));
+                                    }
+                                }
+                                if (!renamed.isEmpty()) {
+                                    java.util.Collections.sort(renamed);
+                                    names = renamed;
+                                    finishedPackage = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!cacheKey.equals(statusNamesCacheKey) || !names.isEmpty()) {
+                    statusNamesCache = names;
+                } else {
+                    names = statusNamesCache;
+                }
+                statusNamesCacheKey = cacheKey;
+                statusNamesCachedAt = now;
+                statusFinishedPackage = finishedPackage;
+            } else {
+                names = statusNamesCache;
+                finishedPackage = statusFinishedPackage;
+            }
+
+            int completed = 0;
+            for (String name : names) {
+                if (finishedPackage || completedCached(name)) completed++;
+            }
+
+            boolean active = state != State.IDLE && !currentName.isEmpty() && totalTargets > 0;
+            int placed = 0;
+            if (active) {
+                placed = mapDeposited ? totalTargets
+                    : Math.max(0, Math.min(totalTargets, totalTargets - remaining.size()));
+            }
+
+            Map<String, Object> root = new LinkedHashMap<>();
+            root.put("schema", 1);
+            root.put("updatedAt", now);
+            root.put("updatedAtText", java.time.LocalDateTime.now().withNano(0).toString().replace('T', ' '));
+            root.put("enabled", c.enabled);
+            root.put("state", state.name());
+            root.put("stateTicks", stateTicks);
+            root.put("lastMessage", lastMessage == null ? "" : lastMessage);
+
+            Map<String, Object> current = null;
+            if (active) {
+                current = new LinkedHashMap<>();
+                current.put("name", currentName);
+                current.put("path", currentSchematicPath);
+                current.put("placed", placed);
+                current.put("total", totalTargets);
+                current.put("remaining", Math.max(0, totalTargets - placed));
+                current.put("percent", totalTargets > 0 ? Math.round(placed * 1000.0 / totalTargets) / 10.0 : 0.0);
+                current.put("deposited", mapDeposited);
+            }
+            root.put("current", current);
+
+            int total = Math.max(names.size(), completed + (active ? 1 : 0) + schematicQueue.size());
+            double doneFraction = completed + (active && totalTargets > 0 ? (double) placed / totalTargets : 0.0);
+            Map<String, Object> job = new LinkedHashMap<>();
+            job.put("schematicDir", c.schematicDir);
+            job.put("schematics", c.schematics == null ? "" : c.schematics);
+            job.put("autoRename", c.autoRename);
+            job.put("printOnly", c.printOnly);
+            job.put("total", total);
+            job.put("completed", Math.min(completed, total));
+            job.put("currentIndex", active ? Math.min(total, completed + 1) : Math.min(completed, total));
+            job.put("overallPercent", total > 0 ? Math.round(doneFraction * 1000.0 / total) / 10.0 : 0.0);
+            job.put("finishedPackage", finishedPackage);
+            job.put("pending", new ArrayList<>(schematicQueue));
+            root.put("job", job);
+
+            try {
+                Map<String, Object> pos = new LinkedHashMap<>();
+                pos.put("x", Math.round(BOT.getX() * 100.0) / 100.0);
+                pos.put("y", Math.round(BOT.getY() * 100.0) / 100.0);
+                pos.put("z", Math.round(BOT.getZ() * 100.0) / 100.0);
+                root.put("position", pos);
+            } catch (Exception ignored) {
+                root.put("position", null);
+            }
+            try {
+                root.put("freeSlots", freeSlots());
+            } catch (Exception ignored) {
+                root.put("freeSlots", null);
+            }
+            root.put("supplies", supply.size());
+
+            Files.createDirectories(STATUS_FILE.getParent());
+            Path temporary = Files.createTempFile(STATUS_FILE.getParent(), "mapart-status-", ".tmp");
+            try {
+                Files.writeString(temporary, STATUS_GSON.toJson(root));
+                Files.move(temporary, STATUS_FILE, StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        } catch (Exception e) {
+            debugLog("could not write mapart status snapshot: {}", e.toString());
+        }
+    }
+
+    /** completion check cached by marker/file timestamps so the 1 Hz snapshot does not re-hash schematics */
+    private boolean completedCached(String name) {
+        Path marker = completionMarker(name);
+        if (marker == null || !Files.isRegularFile(marker)) return false;
+        try {
+            Path file = Paths.get(cfg().schematicDir).resolve(name + ".litematic");
+            String stamp = Files.getLastModifiedTime(file).toMillis() + ":" + Files.size(file)
+                + ":" + Files.getLastModifiedTime(marker).toMillis() + ":" + Files.size(marker);
+            String previous = statusCompletionStamp.get(name);
+            if (stamp.equals(previous) && statusCompletionCache.containsKey(name)) {
+                return statusCompletionCache.get(name);
+            }
+            boolean done = isCompletedSchematic(name);
+            statusCompletionStamp.put(name, stamp);
+            statusCompletionCache.put(name, done);
+            return done;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // =====================================================================
     // tick
     // =====================================================================
 
@@ -692,6 +864,10 @@ public class CartographerModule extends Module {
     }
     private void onTick(com.zenith.event.client.ClientBotTick event) {
         sessionTick++;
+        if (++statusSnapshotTicks >= 20) {
+            statusSnapshotTicks = 0;
+            writeStatusSnapshot();
+        }
         placedThisTick = 0;
         healPositionDesync();
         tickStuckRecovery();
@@ -975,6 +1151,7 @@ public class CartographerModule extends Module {
             lastWatchX = Double.NaN;   // re-arm the movement watchdog
             stallRecoveries = 0;
         }
+        writeStatusSnapshot();
     }
 
     private void setForcedSneak(boolean sneaking) {

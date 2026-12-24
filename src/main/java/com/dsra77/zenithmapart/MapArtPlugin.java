@@ -30,7 +30,9 @@ public class MapArtPlugin implements ZenithProxyPlugin {
         LOG = pluginAPI.getLogger();
         LOG.info("MapArt cartographer loading...");
         CONFIG = pluginAPI.registerConfig(BuildConstants.PLUGIN_ID, MapArtConfig.class);
-        pluginAPI.registerModule(new CartographerModule());
+        CartographerModule module = new CartographerModule();
+        pluginAPI.registerModule(module);
+        module.writeStatusSnapshot();
         pluginAPI.registerCommand(new MapArtCommand());
         LOG.info("MapArt cartographer loaded");
     }
